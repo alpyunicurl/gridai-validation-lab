@@ -1,0 +1,10 @@
+{
+  "primary_simulations": 18,
+  "additional_solver_runs": 36,
+  "validation_passed": 410,
+  "validation_total": 410,
+  "angle_drift_flags": [
+    "limited_GFM"
+  ],
+  "scope": "numerical gates only; >= one full relative revolution separately flagged; no physical certification"
+}

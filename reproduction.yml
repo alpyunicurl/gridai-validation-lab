@@ -1,0 +1,25 @@
+name: Reproduction or numerical issue
+description: Report a reproducible issue with a synthetic benchmark case
+title: "[Reproduction] "
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and dependency versions
+      description: Python, OS, NumPy, SciPy
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Exact command, synthetic case and solver
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: Expected and observed results
+      description: Include numeric units and tolerances; do not include operational data or secrets
+    validations:
+      required: true

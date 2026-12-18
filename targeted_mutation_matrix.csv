@@ -1,0 +1,17 @@
+id,mutation,total,failed,exit,status,detectors
+M01,swing_inertia,55,4,1,caught,GFL_inertia|GFL_rocof|GFM_inertia|GFM_rocof
+M02,pll_gain,55,2,1,caught,PLL_PI|PLL_filter
+M03,reactive_droop,55,1,1,caught,Q_droop
+M04,slower_current,55,4,1,caught,GFL_dPdt|GFL_lag|GFM_dPdt|GFM_lag
+M05,charge_eta,55,2,1,caught,GFL_charge_SOC|GFM_charge_SOC
+M06,reserve_5pct,55,7,1,caught,GFL_active_-1|GFL_excess_telemetry|GFL_reserve|GFM_active_1|GFM_excess_telemetry|GFM_reserve|nonunit_base
+M07,hidden_excess,55,2,1,caught,GFL_excess_telemetry|GFM_excess_telemetry
+M08,kcl_bias,55,2,1,caught,GFL_KCL|GFM_KCL
+M09,no_limiter,55,8,1,caught,GFL_active_-1|GFL_active_1|GFL_disk_-1|GFL_disk_1|GFM_active_-1|GFM_active_1|GFM_disk_-1|GFM_disk_1
+M10,soc_sign,55,1,1,caught,discharge_SOC_s
+M11,truncated_DOP853,55,2,1,caught,GFL_time_grid|GFM_time_grid
+M12,no_q_clip,55,4,1,caught,GFL_disk_-1|GFL_disk_1|GFM_disk_-1|GFM_disk_1
+M13,wrong_scr,55,1,1,caught,Z_magnitude
+M14,reported_rocof,55,2,1,caught,GFL_rocof|GFM_rocof
+M15,frequency_watt,55,1,1,caught,frequency_watt
+M16,omit_loss,55,2,1,caught,GFL_loss|GFM_loss
