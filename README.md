@@ -1,12 +1,12 @@
-# GridAI Validation Lab — preview candidate
+# GridAI Validation Lab
 
 A compact, reproducible benchmark for auditing reduced-order synthetic battery-inverter models in power-system research. It compares grid-forming (GFM) and grid-following (GFL) behavior and exposes test-coverage limitations useful for responsible AI-assisted engineering.
 
-**Status:** MIT-licensed release candidate (repository publication pending). No hardware validation, field measurements, protection setting recommendations, institutional endorsement or commercial suitability is claimed. All system parameters and traces are synthetic. Do not use this code to operate, certify or design real power equipment.
+**Status:** Initial MIT-licensed research preview (December 2026). No hardware validation, field measurements, protection setting recommendations, institutional endorsement or commercial suitability is claimed. All system parameters and traces are synthetic. Do not use this code to operate, certify or design real power equipment.
 
 ## Why this project
 
-AI-assisted engineering review needs executable evidence, negative results, reproducible baselines, and tests that detect errors instead of accepting plausible explanations. This project provides a small, inspectable starting point. The V4 simulation source is retained unchanged from the audited pilot; this preview adds documentation, a focused governor test, and a CI template.
+AI-assisted engineering review needs executable evidence, negative results, reproducible baselines, and tests that detect errors instead of accepting plausible explanations. This project provides a small, inspectable starting point. The V4 simulation source is retained unchanged from the audited pilot; this preview adds documentation, a focused governor test, and GitHub Actions CI with source-integrity verification.
 
 ## Run locally
 
@@ -39,6 +39,6 @@ Choose a new output folder for the full matrix. The matrix is slower than the co
 
 ## Contributing and license
 
-The project is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses. Contributions and independent reproductions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). No public users, external adoption, stars or maintainer history are claimed.
+The project is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses. Contributions and independent reproductions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). This is a newly released research project; external adoption has not yet been established. Independent reproduction, issue reports and substantive contributions are welcome.
 
 The prior research audit and code revisions were assisted by ChatGPT/Codex and Astra. Human review and responsibility remain with the project owner.
