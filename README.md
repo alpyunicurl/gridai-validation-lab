@@ -21,6 +21,19 @@ python v4/run.py --output results/matrix --workers 2
 
 Choose a new output folder for the full matrix. The matrix is slower than the component tests. Example CSV and JSON outputs are archived in `examples/`; compare numeric results using the stated tolerances rather than demanding bitwise equality across platforms.
 
+### Check a fresh run against the archived gates
+
+From the repository root, run:
+
+```sh
+python tools/check_reproduction.py results/matrix
+python tests/test_reproduction.py
+```
+
+The first command checks all 410 (case, mode, test) keys in `validation.csv` against the archived thresholds, regardless of row order. It exits with code 1 on a failed gate, a changed limit, missing or duplicate results, or invalid numbers. The second command exercises the checker with positive and negative examples. Both use only the Python standard library.
+
+For [independent reproduction reports](https://github.com/alpyunicurl/gridai-validation-lab/issues/1), include the simulation revision, OS, architecture, dependency versions, commands and any failing keys. To test the original alpha, run the checker from this newer checkout against the alpha run's output directory. A pass does not establish trace equivalence or physical stability. Inspect `summary.csv` and the angle-drift flags in `status.json` separately.
+
 ## Existing pilot evidence and local reproduction
 
 - Nine paired synthetic cases: 18 primary runs and 36 additional solver runs.
