@@ -41,6 +41,8 @@ class ReproductionTests(unittest.TestCase):
         for column, value, reason in [
             (3, "1.0", "maximum"),
             (3, "nan", "non-finite"),
+            (3, "-1.0", "negative"),
+            (4, "-1.0", "negative"),
             (4, "inf", "non-finite"),
             (4, "1.0", "threshold"),
             (5, "False", "pass_"),
