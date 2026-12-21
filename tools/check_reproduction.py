@@ -29,6 +29,8 @@ def read_gates(path):
             value, limit = map(float, row[3:5])
             if not math.isfinite(value) or not math.isfinite(limit):
                 raise ValueError(f"{key}: non-finite value or threshold")
+            if value < 0 or limit < 0:
+                raise ValueError(f"{key}: negative value or threshold")
             gates[key] = (value, limit, row[5])
     if not gates:
         raise ValueError(f"{path}: no gates")
