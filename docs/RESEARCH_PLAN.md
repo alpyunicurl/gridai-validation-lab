@@ -9,3 +9,5 @@ Compare model-only review with a structured review that requires explicit assump
 A previously missed governor-gain mutation is a motivating example (0.09 vs 0.045 pu/s at the recorded probe). As this issue is now known, it may be a development regression only; it must not count as a held-out result.
 
 The proposed grant would support actual new model evaluations; existing numerical simulations alone do not establish AI reliability, superiority, or field readiness.
+
+The first phase now has a [preregistered detection-only protocol](HELD_OUT_PROTOCOL_V1.md). It fixes the baseline, twelve matched pairs and reporting rules before case construction. It does not execute the broader repair or comparative study.

@@ -18,3 +18,4 @@ jobs:
       - run: python tests/test_governor.py
       - run: python tests/test_reproduction.py
       - run: python tools/check_reproduction.py examples
+      - run: python tests/test_held_out_score.py
