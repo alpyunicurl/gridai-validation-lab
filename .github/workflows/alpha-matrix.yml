@@ -1,0 +1,81 @@
+name: Alpha matrix reproduction
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/alpha-matrix.yml'
+      - 'tools/run_alpha_matrix.sh'
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: checker
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 755935a4fca463b39081655c992346f266764ba9
+          path: alpha
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Check archived fixtures and stale-output refusal (no simulation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n checker/tools/run_alpha_matrix.sh
+          python checker/tools/check_reproduction.py "$GITHUB_WORKSPACE/alpha/examples"
+          mkdir -p alpha/results/fresh
+          rc=0
+          bash checker/tools/run_alpha_matrix.sh alpha checker evidence || rc=$?
+          test "$rc" = 2
+          grep -F 'Refusing pre-existing output' evidence/run.log
+
+  full-matrix:
+    if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: checker
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 755935a4fca463b39081655c992346f266764ba9
+          path: alpha
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Install alpha dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: -r alpha/requirements.txt 2>&1 | tee install.log
+      - name: Run frozen alpha and audit fresh output
+        shell: bash
+        run: bash checker/tools/run_alpha_matrix.sh alpha checker evidence
+      - name: Upload available compact evidence even after a failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alpha-matrix-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            install.log
+            evidence/
+            alpha/results/fresh/summary.csv
+            alpha/results/fresh/validation.csv
+            alpha/results/fresh/status.json
+            alpha/results/fresh/config.json
+            alpha/results/fresh/solver_stats.csv

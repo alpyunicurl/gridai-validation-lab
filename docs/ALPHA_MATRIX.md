@@ -1,0 +1,18 @@
+# Manual alpha matrix (Linux)
+
+The **Alpha matrix reproduction** workflow runs a clean, author-side simulation only when a maintainer chooses **Actions → Alpha matrix reproduction → Run workflow** on `main`. Pull requests changing the runner perform only a short preflight on archived fixtures; that job is **not** a fresh simulation. The full job is restricted to public repositories on a standard hosted Ubuntu runner. There is no schedule. It needs no secrets beyond a read-only checkout token.
+
+The workflow checks out two distinct revisions: the frozen alpha `755935a4fca463b39081655c992346f266764ba9` for the simulation and the selected workflow revision for the checker. It refuses to reuse `results/fresh`. It runs the nine GFM/GFL case pairs with two workers, then checks the resulting `validation.csv`, `summary.csv` and `status.json` against the checker's archive. Dependency installation uses the alpha's pinned requirements. Manual runs retain the available summary, gate, status, configuration, solver statistics and logs for three days; an incomplete artifact is not a successful run. A hard runner termination may prevent final logs or an upload.
+
+The evidence log records both commit SHAs, OS/kernel/architecture, Python and numerical package versions, UTC times, elapsed seconds and exit code. Check the workflow conclusion **and** the audit log: all 410 gates, all 18 case/mode drift classifications, and the sole full-turn flag `limited_GFM` should match. The checker does not require bitwise-identical values. This is not an external reproduction, hardware validation or evidence of stability.
+
+### Equivalent local run
+
+Start with two clean Linux checkouts (the first at the pinned alpha, the second at the checker revision) and an active Python 3.12 virtual environment. Use a new evidence directory whose parent exists:
+
+```sh
+python -m pip install -r /path/to/alpha/requirements.txt
+bash /path/to/checker/tools/run_alpha_matrix.sh /path/to/alpha /path/to/checker /path/to/new-evidence
+```
+
+The CSV/JSON results stay in the alpha checkout's `results/fresh/`; separate logs go to the new evidence directory. See [independent reproduction reporting](https://github.com/alpyunicurl/gridai-validation-lab/issues/1) if someone unaffiliated runs the experiment.

@@ -21,6 +21,8 @@ python v4/run.py --output results/matrix --workers 2
 
 Choose a new output folder for the full matrix. The matrix is slower than the component tests. Example CSV and JSON outputs are archived in `examples/`; compare numeric results using the stated tolerances rather than demanding bitwise equality across platforms.
 
+For a manual clean-run workflow on Linux with two pinned/reported revisions and downloadable evidence, see [Manual alpha matrix](docs/ALPHA_MATRIX.md).
+
 ### Check a fresh run against the archived gates
 
 From the repository root, run:
