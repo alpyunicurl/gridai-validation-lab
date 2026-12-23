@@ -1,11 +1,12 @@
-"""Audit V4 numerical gates against the archived case list and thresholds.
+"""Audit V4 numerical gates and full-turn angle-drift classifications.
 
 Usage: python tools/check_reproduction.py results/matrix
-Exit 0 if all gates pass, 1 for a mismatch or unreadable CSV.
+Exit 0 on a match, 1 for a mismatch or unreadable result file.
 This checks gate coverage and numerical bounds, not physical validity.
 """
 import argparse
 import csv
+import json
 import math
 import sys
 from pathlib import Path
@@ -57,12 +58,87 @@ def audit(path, reference=REFERENCE):
     return len(expected)
 
 
+def read_drift(path):
+    """Read only the classification observable; other summary metrics are not audited."""
+    drifts = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        header = next(reader, [])
+        required = ("case", "mode", "max_abs_angle_drift_rad")
+        if any(header.count(name) != 1 for name in required):
+            raise ValueError(f"{path}: missing or ambiguous summary columns")
+        ci, mi, di = (header.index(name) for name in required)
+        for row in reader:
+            if len(row) != len(header):
+                raise ValueError(f"{path}:{reader.line_num}: malformed summary row")
+            key = (row[ci], row[mi])
+            if key in drifts:
+                raise ValueError(f"{path}: duplicate summary key: {key}")
+            try:
+                drift = float(row[di])
+            except ValueError as exc:
+                raise ValueError(f"{path}: invalid angle drift for {key}") from exc
+            if not math.isfinite(drift) or drift < 0:
+                raise ValueError(f"{path}: angle drift for {key} must be finite and nonnegative")
+            drifts[key] = drift
+    return drifts
+
+
+def read_status(path, n_cases, n_gates):
+    with path.open(encoding="utf-8-sig") as stream:
+        status = json.load(stream)
+    if not isinstance(status, dict):
+        raise ValueError(f"{path}: expected a status object")
+    counts = {
+        "primary_simulations": n_cases,
+        "additional_solver_runs": 2 * n_cases,
+        "validation_passed": n_gates,
+        "validation_total": n_gates,
+    }
+    for key, expected in counts.items():
+        value = status.get(key)
+        if type(value) is not int or value != expected:
+            raise ValueError(f"{path}: {key} expected {expected}, got {value!r}")
+    flags = status.get("angle_drift_flags")
+    if not isinstance(flags, list) or not all(isinstance(f, str) for f in flags):
+        raise ValueError(f"{path}: angle_drift_flags must be a list of strings")
+    if len(flags) != len(set(flags)):
+        raise ValueError(f"{path}: duplicate angle_drift_flags")
+    return set(flags)
+
+
+def checked_flags(directory, keys, n_gates):
+    drifts = read_drift(directory / "summary.csv")
+    if drifts.keys() != keys:
+        raise ValueError(f"{directory}: summary keys differ: missing={sorted(keys - drifts.keys())}, "
+                         f"unexpected={sorted(drifts.keys() - keys)}")
+    flags = {f"{case}_{mode}" for (case, mode), value in drifts.items() if value >= math.tau}
+    reported = read_status(directory / "status.json", len(keys), n_gates)
+    if reported != flags:
+        raise ValueError(f"{directory}: status flags {sorted(reported)} disagree with "
+                         f"summary-derived flags {sorted(flags)}")
+    return flags
+
+
+def audit_directory(directory):
+    archive = REFERENCE.parent
+    gates = audit(directory / "validation.csv")
+    keys = {(case, mode) for case, mode, _ in read_gates(REFERENCE)}
+    expected = checked_flags(archive, keys, gates)
+    found = checked_flags(directory, keys, gates)
+    if found != expected:
+        raise ValueError(f"angle-drift classification changed: expected {sorted(expected)}, "
+                         f"got {sorted(found)}")
+    return gates, len(keys), sorted(found)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="V4 output directory")
     args = parser.parse_args()
     try:
-        count = audit(args.directory / "validation.csv")
+        count, cases, flags = audit_directory(args.directory)
     except (OSError, ValueError, csv.Error) as exc:
         sys.exit(f"Audit failed: {exc}")
-    print(f"PASS: {count} numerical gates match the archived keys and bounds.")
+    print(f"PASS: {count} numerical gates; {cases} case/mode drift classifications; "
+          f"full-turn flags: {flags}. Numerical archive comparison only.")
