@@ -1,5 +1,9 @@
 """Run with python tests/test_reproduction.py (standard library only)."""
 import csv
+import json
+import math
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -51,6 +55,75 @@ class ReproductionTests(unittest.TestCase):
             row[column] = value
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, reason):
                 self.check([self.rows[0], row] + self.rows[2:])
+
+
+class DriftCliTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.directory = Path(tmp.name)
+        for name in ("summary.csv", "validation.csv", "status.json"):
+            shutil.copyfile(REFERENCE.parent / name, self.directory / name)
+        self.summary = self.directory / "summary.csv"
+        self.status = self.directory / "status.json"
+        with self.summary.open(newline="", encoding="utf-8") as stream:
+            self.rows = list(csv.DictReader(stream))
+
+    def write_rows(self, rows):
+        with self.summary.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=self.rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def run_cli(self, code, message):
+        cmd = [sys.executable, str(REFERENCE.parents[1] / "tools" / "check_reproduction.py"),
+               str(self.directory)]
+        result = subprocess.run(cmd, text=True, capture_output=True)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, code, output)
+        self.assertIn(message, output)
+
+    def test_archive_and_inclusive_boundary(self):
+        self.run_cli(0, "limited_GFM")
+        row = next(r for r in self.rows if (r["case"], r["mode"]) == ("limited", "GFM"))
+        row["max_abs_angle_drift_rad"] = str(math.tau)
+        self.write_rows(reversed(self.rows))
+        self.run_cli(0, "18 case/mode drift classifications")
+
+    def test_missing_flag_despite_unchanged_gates(self):
+        status = json.loads(self.status.read_text())
+        status["angle_drift_flags"] = []
+        self.status.write_text(json.dumps(status))
+        self.run_cli(1, "summary-derived flags ['limited_GFM']")
+        # Editing both files consistently must still fail against the archive.
+        row = next(r for r in self.rows if (r["case"], r["mode"]) == ("limited", "GFM"))
+        row["max_abs_angle_drift_rad"] = str(math.nextafter(math.tau, 0.0))
+        self.write_rows(self.rows)
+        self.run_cli(1, "angle-drift classification changed")
+
+    def test_invalid_or_incomplete_summary(self):
+        self.write_rows(self.rows[1:])
+        self.run_cli(1, "missing=[('no_event', 'GFM')]")
+        self.write_rows(self.rows + self.rows[:1])
+        self.run_cli(1, "duplicate summary key")
+        for value in ("-1", "NaN", "Infinity"):
+            with self.subTest(value=value):
+                self.rows[0]["max_abs_angle_drift_rad"] = value
+                self.write_rows(self.rows)
+                self.run_cli(1, "finite and nonnegative")
+
+    def test_status_integrity(self):
+        base = json.loads(self.status.read_text())
+        for update, message in [
+            ({"primary_simulations": 17}, "primary_simulations"),
+            ({"validation_total": 409}, "validation_total"),
+            ({"angle_drift_flags": ["limited_GFM", "limited_GFM"]}, "duplicate"),
+            ({"angle_drift_flags": "limited_GFM"}, "list of strings"),
+            ({"angle_drift_flags": ["limited_GFL"]}, "disagree"),
+        ]:
+            with self.subTest(update=update):
+                self.status.write_text(json.dumps({**base, **update}))
+                self.run_cli(1, message)
 
 
 if __name__ == "__main__":

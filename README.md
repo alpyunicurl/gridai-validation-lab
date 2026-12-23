@@ -30,9 +30,9 @@ python tools/check_reproduction.py results/matrix
 python tests/test_reproduction.py
 ```
 
-The first command checks all 410 (case, mode, test) keys in `validation.csv` against the archived thresholds, regardless of row order. It exits with code 1 on a failed gate, a changed limit, missing or duplicate results, or invalid numbers. The second command exercises the checker with positive and negative examples. Both use only the Python standard library.
+The first command checks all 410 (case, mode, test) keys in `validation.csv` against the archived thresholds, regardless of row order. It also checks that `summary.csv` contains the same 18 distinct case/mode pairs, computes the full-turn flag from each finite, nonnegative `max_abs_angle_drift_rad` (≥ 2π), and compares these flags with both `status.json` and the archive. The expected flag is `limited_GFM`, not `limited_GFL`. A failed gate, missing or inconsistent flag, or invalid input returns exit code 1. The second command includes a regression that removes the flag while leaving all 410 numerical gate rows unchanged. Both use only the Python standard library.
 
-For [independent reproduction reports](https://github.com/alpyunicurl/gridai-validation-lab/issues/1), include the simulation revision, OS, architecture, dependency versions, commands and any failing keys. To test the original alpha, run the checker from this newer checkout against the alpha run's output directory. A pass does not establish trace equivalence or physical stability. Inspect `summary.csv` and the angle-drift flags in `status.json` separately.
+For [independent reproduction reports](https://github.com/alpyunicurl/gridai-validation-lab/issues/1), include the simulation revision, OS, architecture, dependency versions, commands and any failing keys. To test the original alpha, run the checker from this newer checkout against the alpha run's output directory. A pass establishes the archived gate bounds and angle-drift classifications, not equality of drift magnitudes, equivalence of time-series traces, independent reproduction, or physical stability.
 
 ## Existing pilot evidence and local reproduction
 
