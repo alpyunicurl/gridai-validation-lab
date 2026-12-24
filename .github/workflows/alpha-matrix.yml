@@ -26,17 +26,32 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - name: Check archived fixtures and stale-output refusal (no simulation)
+      - name: Check archived fixtures and preflight refusals (no simulation)
         shell: bash
         run: |
           set -euo pipefail
           bash -n checker/tools/run_alpha_matrix.sh
           python checker/tools/check_reproduction.py "$GITHUB_WORKSPACE/alpha/examples"
+          check_refusal() {
+            local evidence_dir=$1 reason=$2 rc=0
+            bash checker/tools/run_alpha_matrix.sh alpha checker "$evidence_dir" || rc=$?
+            test "$rc" = 2
+            grep -F "$reason" "$evidence_dir/run.log"
+            grep -Fx 'exit_code=2' "$evidence_dir/run.log"
+            test ! -e "$evidence_dir/simulation.log"
+          }
+          # Edit only a documentation fixture in these disposable CI checkouts.
+          for checkout in alpha checker; do
+            printf '\nPreflight test fixture\n' >> "$checkout/README.md"
+            check_refusal "dirty-$checkout-unstaged" "Refusing dirty tracked files in $checkout checkout"
+            git -C "$checkout" add -- README.md
+            check_refusal "dirty-$checkout-staged" "Refusing dirty tracked files in $checkout checkout"
+            git -C "$checkout" restore --source=HEAD --staged --worktree -- README.md
+          done
           mkdir -p alpha/results/fresh
-          rc=0
-          bash checker/tools/run_alpha_matrix.sh alpha checker evidence || rc=$?
-          test "$rc" = 2
-          grep -F 'Refusing pre-existing output' evidence/run.log
+          check_refusal evidence 'Refusing pre-existing output'
+          grep -Fx 'alpha_tracked_clean=true' evidence/run.log
+          grep -Fx 'checker_tracked_clean=true' evidence/run.log
 
   full-matrix:
     if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
