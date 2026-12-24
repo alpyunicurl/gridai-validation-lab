@@ -34,6 +34,22 @@ if [[ $(git -C "$alpha" rev-parse HEAD) != "$expected" ]]; then
     echo "Wrong alpha revision: expected $expected" | tee -a "$evidence/run.log" >&2
     exit 2
 fi
+# HEAD identifies a revision, but not local modifications of its tracked files.
+require_clean_tracked() {
+    local checkout=$1 role=$2 changes
+    if ! changes=$(git -C "$checkout" status --porcelain=v1 --untracked-files=no --ignore-submodules=none); then
+        echo "Cannot inspect tracked state in $role checkout" | tee -a "$evidence/run.log" >&2
+        exit 2
+    fi
+    if [[ -n $changes ]]; then
+        echo "Refusing dirty tracked files in $role checkout" | tee -a "$evidence/run.log" >&2
+        exit 2
+    fi
+    printf '%s_tracked_clean=true\n' "$role" >> "$evidence/run.log"
+}
+require_clean_tracked "$alpha" alpha
+require_clean_tracked "$checker" checker
+
 if [[ -e $fresh || -L $fresh ]]; then
     echo "Refusing pre-existing output: $fresh" | tee -a "$evidence/run.log" >&2
     exit 2
