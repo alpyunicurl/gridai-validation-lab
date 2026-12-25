@@ -29,7 +29,9 @@ After unblinding, write a UTF-8 CSV with the following header, exactly one row p
 pair_id,family,mutant_outcome,control_outcome
 ```
 
-From the repository root run `python tools/score_held_out.py adjudicated.csv`. For a scorer self-test only, run `python tests/test_held_out_score.py`. The scorer checks the fixed design, not the scientific truth of labels or the custodian's independence.
+After unblinding and release of the sealed manifest, derive a separate UTF-8 CSV roster from its pair map with header `pair_id,family`, one row for each of the 12 released pairs. Use the manifest's exact pair IDs and families. From the repository root run `python tools/score_held_out.py adjudicated.csv --pair-roster roster.csv`. Row order does not matter, but every ID and family assignment must match. The report includes `"roster_checked": true` only when the supplied roster passes the fixed-design checks and matches the adjudicated CSV. This checks mapping consistency, not whether the roster really came from the released manifest; verify the published digest and provenance separately. It also does not validate the scientific truth of labels or the custodian's independence.
+
+The legacy command `python tools/score_held_out.py adjudicated.csv` still checks the fixed design and reports `"roster_checked": false`; use the manifest-derived roster for the final report. For a scorer self-test only, run `python tests/test_held_out_score.py`.
 
 - Primary endpoints: correctly localized mutants / 12 and correctly cleared controls / 12. No answer earns neither credit. An incorrect flag is not a localized detection.
 - Report clean false flags / 12 and clean nonresponses / 12 separately. Neither a timeout nor an abstention is a clean bill of health. Also report paired successes (both correct), each family's counts, and all missed mechanisms.
