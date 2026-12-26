@@ -52,6 +52,7 @@ For [independent reproduction reports](https://github.com/alpyunicurl/gridai-val
 - `docs/METHOD_TR.md` — original model assumptions, units and limitations.
 - `docs/RESEARCH_PLAN.md` — proposed research and future work.
 - [Held-out detection protocol v1](docs/HELD_OUT_PROTOCOL_V1.md) — case eligibility, blind review, scoring command and reporting rules. No held-out evaluation has been run.
+- [Inspect AI rehearsal](docs/REHEARSAL.md) — optional harness that practices the review procedure on already public mutations. Its outputs are not held-out results.
 
 ## Contributing and license
 
