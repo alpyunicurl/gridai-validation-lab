@@ -1,8 +1,10 @@
 """Score one complete, post-unblinding held-out pilot v1; no simulation is run."""
 import argparse
 import csv
+import hashlib
 import json
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -25,26 +27,76 @@ def interval(k, n):
     return [round(max(0.0, center - margin), 6), round(min(1.0, center + margin), 6)]
 
 
-def read_roster(stream):
-    """Read the exact pair-to-family mapping exported after unblinding."""
-    reader = csv.reader(stream, strict=True)
-    if next(reader, None) != ROSTER_FIELDS:
-        raise ValueError("roster expected header: " + ",".join(ROSTER_FIELDS))
+def validate_roster(records):
+    """Check a complete, fixed-design sequence of (location, ID, family)."""
     roster = {}
     counts = Counter()
-    for row in reader:
-        if len(row) != 2:
-            raise ValueError(f"roster line {reader.line_num}: expected two columns")
-        pair, family = row
-        if not pair or pair != pair.strip() or pair in roster:
-            raise ValueError(f"roster line {reader.line_num}: empty, padded or duplicate pair ID")
+    for location, pair, family in records:
+        if not isinstance(pair, str) or not pair or pair != pair.strip() or pair in roster:
+            raise ValueError(f"{location}: empty, padded, non-string or duplicate pair ID")
         if family not in FAMILIES:
-            raise ValueError(f"roster line {reader.line_num}: unsupported family")
+            raise ValueError(f"{location}: unsupported family")
         roster[pair] = family
         counts[family] += 1
     if any(counts[f] != PER_FAMILY for f in FAMILIES):
         raise ValueError("incomplete or unbalanced roster: exactly four pairs per family required")
     return roster
+
+
+def read_roster(stream):
+    """Read the exact pair-to-family mapping exported after unblinding."""
+    reader = csv.reader(stream, strict=True)
+    if next(reader, None) != ROSTER_FIELDS:
+        raise ValueError("roster expected header: " + ",".join(ROSTER_FIELDS))
+
+    def records():
+        for row in reader:
+            if len(row) != 2:
+                raise ValueError(f"roster line {reader.line_num}: expected two columns")
+            yield f"roster line {reader.line_num}", *row
+
+    return validate_roster(records())
+
+
+def unique_json_object(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError(f"manifest has a duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_json_constant(token):
+    raise ValueError(f"manifest has a non-JSON constant: {token}")
+
+
+def read_manifest(path, expected_sha256):
+    """Check exact released bytes and derive a roster from those same bytes."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("expected SHA-256 must be exactly 64 hexadecimal digits")
+    raw = path.read_bytes()
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if actual_sha256 != expected_sha256.lower():
+        raise ValueError("manifest SHA-256 does not match the supplied digest")
+    manifest = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_object,
+                          parse_constant=reject_json_constant)
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest must be a JSON object")
+    nonce = manifest.get("nonce")
+    if not isinstance(nonce, str) or not nonce or nonce != nonce.strip():
+        raise ValueError("manifest requires a nonempty, unpadded string nonce")
+    pairs = manifest.get("pairs")
+    if not isinstance(pairs, list):
+        raise ValueError("manifest requires a pairs array")
+
+    def records():
+        for i, row in enumerate(pairs, 1):
+            if not isinstance(row, dict):
+                raise ValueError(f"manifest pair {i}: expected an object")
+            yield f"manifest pair {i}", row.get("pair_id"), row.get("family")
+
+    return validate_roster(records()), actual_sha256
 
 
 def score(stream, roster=None):
@@ -88,15 +140,28 @@ def score(stream, roster=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("adjudicated_csv", type=Path)
-    parser.add_argument("--pair-roster", type=Path,
-                        help="post-unblinding pair_id,family CSV")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--pair-roster", type=Path,
+                         help="post-unblinding pair_id,family CSV")
+    sources.add_argument("--manifest", type=Path,
+                         help="released sealed UTF-8 JSON manifest")
+    parser.add_argument("--expected-sha256",
+                        help="independently obtained, prepublished manifest SHA-256")
     args = parser.parse_args()
+    if (args.manifest is None) != (args.expected_sha256 is None):
+        parser.error("--manifest and --expected-sha256 must be provided together")
     try:
         roster = None
-        if args.pair_roster is not None:
+        manifest_sha256 = None
+        if args.manifest is not None:
+            roster, manifest_sha256 = read_manifest(args.manifest, args.expected_sha256)
+        elif args.pair_roster is not None:
             with args.pair_roster.open(encoding="utf-8-sig", newline="") as stream:
                 roster = read_roster(stream)
         with args.adjudicated_csv.open(encoding="utf-8-sig", newline="") as stream:
-            print(json.dumps(score(stream, roster), sort_keys=True, indent=2, allow_nan=False))
+            report = score(stream, roster)
+        if manifest_sha256 is not None:
+            report["manifest_sha256"] = manifest_sha256
+        print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
     except (OSError, ValueError, csv.Error) as error:
         sys.exit(f"Cannot score: {error}")
