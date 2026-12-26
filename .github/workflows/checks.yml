@@ -19,3 +19,14 @@ jobs:
       - run: python tests/test_reproduction.py
       - run: python tools/check_reproduction.py examples
       - run: python tests/test_held_out_score.py
+  rehearsal-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r rehearsal/requirements.txt
+      - run: python tests/test_rehearsal.py
