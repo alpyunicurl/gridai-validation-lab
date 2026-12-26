@@ -130,6 +130,17 @@ def main():
         rejects(lambda: freeze.freeze(short.location, packages, out / "short.json"))
         assert read_eval_log(short.location).samples[0].output.completion
 
+        # Missing from both the directory and the log must still be rejected.
+        keep = str(short.samples[0].id)
+        removed = out / "removed"
+        removed.mkdir()
+        for folder in list(packages.iterdir()):
+            if folder.name != keep:
+                folder.rename(removed / folder.name)
+        missing = out / "missing.json"
+        rejects(lambda: freeze.freeze(short.location, packages, missing))
+        assert not missing.exists()
+
     print("PASS: rehearsal packages, tool limits, label isolation and freezing")
 
 

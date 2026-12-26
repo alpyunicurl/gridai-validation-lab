@@ -7,6 +7,16 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log
 
+from cases import CASES
+
+
+def expected_development_ids():
+    """Return the frozen rehearsal cohort, independent of the package directory."""
+    return sorted(
+        hashlib.sha256(f"rehearsal:{case['pair_id']}:{kind}".encode()).hexdigest()[:10]
+        for case in CASES for kind in ("mutant", "control")
+    )
+
 
 def suggest(text, stopped):
     """Classify only unambiguous responses; leave the rest to the adjudicator."""
@@ -22,7 +32,10 @@ def freeze(log_path, packages, out):
     log = read_eval_log(str(log_path))
     if log.status != "success":
         raise ValueError(f"run did not finish: status is {log.status}")
-    expected = sorted(p.name for p in packages.iterdir() if p.is_dir())
+    expected = expected_development_ids()
+    actual = sorted(p.name for p in packages.iterdir() if p.is_dir())
+    if actual != expected:
+        raise ValueError("package directory must contain the complete development cohort")
     samples = log.samples or []
     if sorted(str(s.id) for s in samples) != expected:
         raise ValueError("the log must contain each package exactly once")
