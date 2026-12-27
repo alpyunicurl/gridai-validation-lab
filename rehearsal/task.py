@@ -15,6 +15,8 @@ from inspect_ai.solver import generate, use_tools
 from inspect_ai.tool import ToolError, tool
 from inspect_ai.util import sandbox, store
 
+from cases import expected_development_ids
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Verbatim from docs/HELD_OUT_PROTOCOL_V1.md; tests/test_rehearsal.py checks it.
@@ -79,15 +81,16 @@ def run_public_test():
 
 def load_packages(packages):
     """Return {candidate id: {relative path: absolute path}} for uniform packages."""
+    folders = sorted(p for p in packages.iterdir() if p.is_dir())
+    if [p.name for p in folders] != expected_development_ids():
+        raise ValueError("package directory must contain the complete development cohort")
     found = {}
-    for folder in sorted(p for p in packages.iterdir() if p.is_dir()):
+    for folder in folders:
         files = {p.relative_to(folder).as_posix(): str(p.resolve())
                  for p in folder.rglob("*") if p.is_file()}
         if set(files) != set(PackageFile.__args__):
             raise ValueError(f"{folder.name}: package files differ from the fixed list")
         found[folder.name] = files
-    if not found:
-        raise ValueError(f"no candidate packages in {packages}")
     return found
 
 

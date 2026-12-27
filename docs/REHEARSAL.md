@@ -33,6 +33,7 @@ python rehearsal/freeze.py results/rehearsal/logs/<run>.eval results/rehearsal/p
 - The protocol prompt, word for word, with no added system prompt. A test compares the two.
 - One fresh conversation per candidate, one attempt, a 20-minute limit and five public test runs.
 - Two tools only: read one of five fixed package files, or run one of two fixed public tests. The reviewer cannot run commands, browse, or read other candidates. This is narrower than a general shell.
+- All six expected development candidate IDs are checked before starting a review. A missing or unexpected directory stops task construction before any model call.
 - A recorded random order, set by `order_seed`.
 - Labels stay in `labels.json`, outside the packages. The task never reads them, and they do not enter the log.
 - No automatic score. `freeze.py` marks only an exact `NO FLAG` as `no_flag`, and an empty, stopped or failed response as `no_answer`. Everything else is `needs_adjudication`. It checks the exact six development candidate IDs against both the package directory and the log (even if the same candidate is absent from both), refuses incomplete runs and never overwrites a frozen file.

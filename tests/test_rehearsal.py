@@ -81,6 +81,18 @@ def main():
         rejects(lambda: cases.build(out), FileExistsError)
         packages = out / "packages"
 
+        # Preflight must fail before Inspect or a model runs, even at the right count.
+        candidate = packages / next(iter(labels))
+        parked = out / "parked"
+        candidate.rename(parked)
+        rejects(lambda: task.detection_review(str(packages), 7))  # missing one of six
+        renamed = packages / "unexpected-id"
+        parked.rename(renamed)
+        rejects(lambda: task.detection_review(str(packages), 7))  # six, but wrong IDs
+        renamed.rename(candidate)
+        review = task.detection_review(str(packages), 7)
+        assert len(review.dataset) == 6 and {s.id for s in review.dataset} == set(labels)
+
         # Mutants reproduce the detectors on record; controls change nothing.
         with (ROOT / "examples/targeted_mutation_matrix.csv").open(newline="") as stream:
             recorded = {"DEV-" + r["id"]: set(r["detectors"].split("|"))
