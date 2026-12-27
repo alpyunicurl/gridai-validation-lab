@@ -7,15 +7,7 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log
 
-from cases import CASES
-
-
-def expected_development_ids():
-    """Return the frozen rehearsal cohort, independent of the package directory."""
-    return sorted(
-        hashlib.sha256(f"rehearsal:{case['pair_id']}:{kind}".encode()).hexdigest()[:10]
-        for case in CASES for kind in ("mutant", "control")
-    )
+from cases import expected_development_ids
 
 
 def suggest(text, stopped):

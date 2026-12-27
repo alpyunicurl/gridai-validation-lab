@@ -51,6 +51,16 @@ CASES = (
 )
 
 
+def candidate_id(pair_id, kind):
+    return hashlib.sha256(f"rehearsal:{pair_id}:{kind}".encode()).hexdigest()[:10]
+
+
+def expected_development_ids():
+    """Return the fixed rehearsal cohort, independently of the package directory."""
+    return sorted(candidate_id(case["pair_id"], kind)
+                  for case in CASES for kind in ("mutant", "control"))
+
+
 def check_baseline():
     """Refuse to build from a source that differs from the recorded baseline."""
     manifest = (ROOT / "docs/SOURCE_SHA256SUMS.txt").read_text(encoding="utf-8")
@@ -71,8 +81,7 @@ def build(out):
         if model.count(case["source"]) != 1:
             raise ValueError(f"{case['pair_id']}: source line is not unique")
         for kind in ("mutant", "control"):
-            text = f"rehearsal:{case['pair_id']}:{kind}"
-            candidate = hashlib.sha256(text.encode()).hexdigest()[:10]
+            candidate = candidate_id(case["pair_id"], kind)
             files = dict(baseline)
             files["v4/model.py"] = model.replace(case["source"], case[kind]).encode()
             for name, content in files.items():
