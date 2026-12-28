@@ -57,10 +57,11 @@ def script(messages):
     return ModelOutput.from_content("mockllm", FINDING if flagged else "NO FLAG")
 
 
-def rejects(function, error=ValueError):
+def rejects(function, error=ValueError, message=None):
     try:
         function()
-    except error:
+    except error as exc:
+        assert message is None or message in str(exc), str(exc)
         return
     raise AssertionError("invalid input was accepted")
 
@@ -90,6 +91,32 @@ def main():
         parked.rename(renamed)
         rejects(lambda: task.detection_review(str(packages), 7))  # six, but wrong IDs
         renamed.rename(candidate)
+
+        # Same six IDs and paths, but the model bytes of a matched pair are reversed.
+        pair = labels[next(iter(labels))]["pair_id"]
+        mutant = packages / next(c for c, l in labels.items()
+                                 if l["pair_id"] == pair and l["kind"] == "mutant") / "v4/model.py"
+        control = packages / next(c for c, l in labels.items()
+                                  if l["pair_id"] == pair and l["kind"] == "control") / "v4/model.py"
+        mutant_bytes, control_bytes = mutant.read_bytes(), control.read_bytes()
+        assert mutant_bytes != control_bytes
+        mutant.write_bytes(control_bytes)
+        control.write_bytes(mutant_bytes)
+        rejects(lambda: task.detection_review(str(packages), 7),
+                message="package bytes differ for v4/model.py")
+        mutant.write_bytes(mutant_bytes)
+        control.write_bytes(control_bytes)
+
+        # A single changed byte in a public test must also fail before any model call.
+        test_path = candidate / "tests/test_governor.py"
+        test_bytes = test_path.read_bytes()
+        changed = test_bytes[:-1] + bytes([test_bytes[-1] ^ 1])
+        assert len(changed) == len(test_bytes) and changed != test_bytes
+        test_path.write_bytes(changed)
+        rejects(lambda: task.detection_review(str(packages), 7),
+                message="package bytes differ for tests/test_governor.py")
+        test_path.write_bytes(test_bytes)
+
         review = task.detection_review(str(packages), 7)
         assert len(review.dataset) == 6 and {s.id for s in review.dataset} == set(labels)
 
@@ -122,7 +149,13 @@ def main():
         text = log.model_dump_json()
         assert "DEV-" not in text and "labels.json" in text, "label leaked into the log"
 
+        # Even a complete log cannot freeze against an altered package directory.
         frozen = out / "responses.json"
+        test_path.write_bytes(changed)
+        rejects(lambda: freeze.freeze(log.location, packages, frozen),
+                message="package bytes differ for tests/test_governor.py")
+        assert not frozen.exists()
+        test_path.write_bytes(test_bytes)
         freeze.freeze(log.location, packages, frozen)
         rejects(lambda: freeze.freeze(log.location, packages, frozen), FileExistsError)
         by_id = {r["candidate"]: r for r in json.loads(frozen.read_text())["responses"]}
