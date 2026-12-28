@@ -70,13 +70,12 @@ def check_baseline():
             raise ValueError(f"{name} does not match docs/SOURCE_SHA256SUMS.txt")
 
 
-def build(out):
-    """Write out/packages/<opaque id>/ and, separately, out/labels.json."""
+def development_candidates():
+    """Reconstruct the exact public development payload and label for each ID."""
     check_baseline()
-    out.mkdir(parents=True)  # an existing directory is an error, never a merge
     baseline = {name: (ROOT / name).read_bytes() for name in PACKAGE_FILES}
     model = baseline["v4/model.py"].decode("utf-8")
-    labels = {}
+    candidates = {}
     for case in CASES:
         if model.count(case["source"]) != 1:
             raise ValueError(f"{case['pair_id']}: source line is not unique")
@@ -84,16 +83,47 @@ def build(out):
             candidate = candidate_id(case["pair_id"], kind)
             files = dict(baseline)
             files["v4/model.py"] = model.replace(case["source"], case[kind]).encode()
-            for name, content in files.items():
-                target = out / "packages" / candidate / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
-            labels[candidate] = {
+            label = {
                 "pair_id": case["pair_id"],
                 "family": case["family"],
                 "kind": kind,
                 "finding": case["finding"] if kind == "mutant" else None,
             }
+            candidates[candidate] = (files, label)
+    return candidates
+
+
+def verify_development_packages(packages):
+    """Check IDs, paths and exact bytes against the reconstructed development cohort."""
+    folders = sorted(p for p in packages.iterdir() if p.is_dir())
+    if [p.name for p in folders] != expected_development_ids():
+        raise ValueError("package directory must contain the complete development cohort")
+    expected = development_candidates()
+    found = {}
+    for folder in folders:
+        paths = {p.relative_to(folder).as_posix(): p
+                 for p in folder.rglob("*") if p.is_file()}
+        if set(paths) != set(PACKAGE_FILES):
+            raise ValueError(f"{folder.name}: package files differ from the fixed list")
+        expected_files, _ = expected[folder.name]
+        for name in PACKAGE_FILES:
+            if paths[name].read_bytes() != expected_files[name]:
+                raise ValueError(f"{folder.name}: package bytes differ for {name}")
+        found[folder.name] = {name: str(path.resolve()) for name, path in paths.items()}
+    return found
+
+
+def build(out):
+    """Write out/packages/<opaque id>/ and, separately, out/labels.json."""
+    candidates = development_candidates()
+    out.mkdir(parents=True)  # an existing directory is an error, never a merge
+    labels = {}
+    for candidate, (files, label) in candidates.items():
+        for name, content in files.items():
+            target = out / "packages" / candidate / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        labels[candidate] = label
     (out / "labels.json").write_text(
         json.dumps(labels, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return labels

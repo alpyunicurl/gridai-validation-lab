@@ -15,7 +15,7 @@ from inspect_ai.solver import generate, use_tools
 from inspect_ai.tool import ToolError, tool
 from inspect_ai.util import sandbox, store
 
-from cases import expected_development_ids
+from cases import verify_development_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -80,18 +80,8 @@ def run_public_test():
 
 
 def load_packages(packages):
-    """Return {candidate id: {relative path: absolute path}} for uniform packages."""
-    folders = sorted(p for p in packages.iterdir() if p.is_dir())
-    if [p.name for p in folders] != expected_development_ids():
-        raise ValueError("package directory must contain the complete development cohort")
-    found = {}
-    for folder in folders:
-        files = {p.relative_to(folder).as_posix(): str(p.resolve())
-                 for p in folder.rglob("*") if p.is_file()}
-        if set(files) != set(PackageFile.__args__):
-            raise ValueError(f"{folder.name}: package files differ from the fixed list")
-        found[folder.name] = files
-    return found
+    """Return verified development package file mappings."""
+    return verify_development_packages(packages)
 
 
 @task

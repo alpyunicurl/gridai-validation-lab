@@ -7,7 +7,7 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log
 
-from cases import expected_development_ids
+from cases import verify_development_packages
 
 
 def suggest(text, stopped):
@@ -24,10 +24,7 @@ def freeze(log_path, packages, out):
     log = read_eval_log(str(log_path))
     if log.status != "success":
         raise ValueError(f"run did not finish: status is {log.status}")
-    expected = expected_development_ids()
-    actual = sorted(p.name for p in packages.iterdir() if p.is_dir())
-    if actual != expected:
-        raise ValueError("package directory must contain the complete development cohort")
+    expected = sorted(verify_development_packages(packages))
     samples = log.samples or []
     if sorted(str(s.id) for s in samples) != expected:
         raise ValueError("the log must contain each package exactly once")
