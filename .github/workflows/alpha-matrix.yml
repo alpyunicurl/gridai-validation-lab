@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/alpha-matrix.yml'
       - 'tools/run_alpha_matrix.sh'
+      - 'tools/evidence_manifest.py'
+      - 'tests/test_reproduction.py'
 permissions:
   contents: read
 
@@ -32,6 +34,7 @@ jobs:
           set -euo pipefail
           bash -n checker/tools/run_alpha_matrix.sh
           python checker/tools/check_reproduction.py "$GITHUB_WORKSPACE/alpha/examples"
+          python checker/tests/test_reproduction.py
           check_refusal() {
             local evidence_dir=$1 reason=$2 rc=0
             bash checker/tools/run_alpha_matrix.sh alpha checker "$evidence_dir" || rc=$?
@@ -79,6 +82,12 @@ jobs:
       - name: Run frozen alpha and audit fresh output
         shell: bash
         run: bash checker/tools/run_alpha_matrix.sh alpha checker evidence
+      - name: Package successful run evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python checker/tools/evidence_manifest.py create alpha/results/fresh evidence evidence/bundle
+          python checker/tools/evidence_manifest.py verify evidence/bundle
       - name: Upload available compact evidence even after a failure
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
