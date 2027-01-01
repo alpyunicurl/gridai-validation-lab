@@ -16,4 +16,4 @@ GridAI Validation Lab is an educational and research benchmark using synthetic b
    ```
 4. Explain the scientific assumption, expected behavior, numeric tolerances, and changes to any archived example evidence. Report negative results, not only improvements.
 
-For reproducibility issues include Python/NumPy/SciPy versions, the command, case, solver and exact error. A passing numerical test does not establish physical accuracy. Disclose material AI assistance and independently inspect proposed patches.
+For reproducibility issues include Python/NumPy/SciPy versions, the command, case, solver and exact error. A passing numerical test does not establish physical accuracy. State how a proposed patch was produced, including any material tool assistance, and inspect it independently.
